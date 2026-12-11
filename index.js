@@ -95,8 +95,19 @@ const react = async () => {
 
   const client = new WebClient(botToken);
 
+  // Slack search is full-text, not exact: a query for .../pull/31 also returns a post that
+  // links .../pull/35 and mentions #31 in its unfurl. React only where the message's own text
+  // carries the matcher, not followed by another digit (so /pull/31 does not match /pull/310).
+  const escaped = stringMatcher.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const exact = new RegExp(escaped + '(?![0-9])')
+
   // Iterate through the matching conversations, react to each one
   for (const conversation of conversations.messages.matches) {
+    if (!exact.test(conversation.text || '')) {
+      core.info("Skipping search hit that does not link the matcher: channel="
+        + conversation.channel.id + ", ts=" + conversation.ts)
+      continue
+    }
     core.info("Found message: channel=" + conversation.channel.id + ", ts=" + conversation.ts)
 
     try {
